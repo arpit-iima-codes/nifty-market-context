@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+data/
+tests/
+scripts/
+deploy/
+.git/
+.pytest_cache/
+*.md
+market_context.schema.json

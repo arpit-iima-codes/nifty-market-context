@@ -13,7 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-redis = ["redis>=5.0"]
+redis = [
+    "redis>=5.0",
+]
 
 [tool.uv]
 dev-dependencies = [
