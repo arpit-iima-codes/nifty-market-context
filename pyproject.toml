@@ -1,0 +1,30 @@
+[project]
+name = "nifty-market-context"
+version = "0.1.0"
+description = "NIFTY market-context publisher: REST API, Decision Cockpit, and MCP server"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.138.0",
+    "fastmcp>=3.4.2",
+    "httpx>=0.28.1",
+    "pydantic>=2",
+    "python-dotenv>=1.2.2",
+    "uvicorn[standard]>=0.49.0",
+]
+
+[project.optional-dependencies]
+redis = ["redis>=5.0"]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.28.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

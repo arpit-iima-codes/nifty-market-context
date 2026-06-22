@@ -1,0 +1,225 @@
+{
+  "$defs": {
+    "AllowedBiasLabel": {
+      "enum": [
+        "risk_on",
+        "risk_off",
+        "cautious",
+        "neutral",
+        "mixed",
+        "supportive",
+        "headwind"
+      ],
+      "title": "AllowedBiasLabel",
+      "type": "string"
+    },
+    "Conflict": {
+      "properties": {
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "view_a": {
+          "title": "View A",
+          "type": "string"
+        },
+        "view_b": {
+          "title": "View B",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "topic",
+        "view_a",
+        "view_b"
+      ],
+      "title": "Conflict",
+      "type": "object"
+    },
+    "Factor": {
+      "properties": {
+        "factor": {
+          "title": "Factor",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/FactorLabel"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "factor",
+        "label",
+        "note"
+      ],
+      "title": "Factor",
+      "type": "object"
+    },
+    "FactorLabel": {
+      "enum": [
+        "supportive",
+        "neutral",
+        "headwind"
+      ],
+      "title": "FactorLabel",
+      "type": "string"
+    },
+    "SessionEnum": {
+      "enum": [
+        "pre_market",
+        "mid_session",
+        "post_market",
+        "event"
+      ],
+      "title": "SessionEnum",
+      "type": "string"
+    },
+    "Source": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "title": "Published At",
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/SourceTier"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "published_at",
+        "tier"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceTier": {
+      "enum": [
+        "whitelist",
+        "other"
+      ],
+      "title": "SourceTier",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "generated_at_ist": {
+      "format": "date-time",
+      "title": "Generated At Ist",
+      "type": "string"
+    },
+    "session": {
+      "$ref": "#/$defs/SessionEnum"
+    },
+    "market": {
+      "default": "NIFTY50",
+      "title": "Market",
+      "type": "string"
+    },
+    "overall_bias_label": {
+      "$ref": "#/$defs/AllowedBiasLabel"
+    },
+    "summary": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "macro_context": {
+      "items": {
+        "$ref": "#/$defs/Factor"
+      },
+      "title": "Macro Context",
+      "type": "array"
+    },
+    "micro_context": {
+      "items": {
+        "$ref": "#/$defs/Factor"
+      },
+      "title": "Micro Context",
+      "type": "array"
+    },
+    "consensus": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Consensus",
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "$ref": "#/$defs/Conflict"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "key_levels_context": {
+      "title": "Key Levels Context",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "disclaimers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Disclaimers",
+      "type": "array"
+    }
+  },
+  "required": [
+    "generated_at_ist",
+    "session",
+    "overall_bias_label",
+    "summary",
+    "macro_context",
+    "micro_context",
+    "consensus",
+    "conflicts",
+    "key_levels_context",
+    "sources"
+  ],
+  "title": "MarketContext",
+  "type": "object"
+}
