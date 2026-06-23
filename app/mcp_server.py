@@ -69,14 +69,37 @@ def publish_market_context(
     try:
         ctx = schema_mod.validate_payload(payload)
     except ValidationError as exc:
+        # exc.json() is always safe to round-trip through JSON; exc.errors() can
+        # contain non-serializable types (enums, datetimes) that break FastMCP's
+        # structured-output serializer and produce an opaque connector error.
         return {
             "status": "invalid",
-            "error": exc.errors(include_url=False),
+            "errors": json.loads(exc.json(include_url=False)),
         }
 
     serialised = ctx.model_dump(mode="json")
     storage.save_latest(serialised)
-    return {"status": "published", "generated_at_ist": serialised["generated_at_ist"]}
+    saved = storage.get_latest() or serialised
+    return {
+        "status": "published",
+        "published_at": saved.get("published_at", ""),
+        "generated_at_ist": serialised["generated_at_ist"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Tool: get_market_context_schema  (also exposed as a resource below)
+# ---------------------------------------------------------------------------
+
+@mcp.tool(
+    description=(
+        "Return the JSON Schema for the MarketContext document. "
+        "Call this BEFORE publish_market_context to learn the required field names, "
+        "types, and allowed enum values."
+    )
+)
+def get_market_context_schema() -> dict:
+    return schema_mod.MarketContext.model_json_schema()
 
 
 # ---------------------------------------------------------------------------

@@ -29,8 +29,21 @@ def _check_token(authorization: str | None) -> None:
 async def get_latest() -> JSONResponse:
     doc = storage.get_latest()
     if doc is None:
-        raise HTTPException(status_code=404, detail="no context published yet")
+        return JSONResponse(status_code=404, content={"detail": "No context published yet."})
     return JSONResponse(content=doc)
+
+
+@router.get("/history")
+async def list_history() -> JSONResponse:
+    return JSONResponse(content=storage.get_history_meta())
+
+
+@router.get("/history/{index}")
+async def get_history_entry(index: int) -> JSONResponse:
+    entry = storage.get_history_entry(index)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="History entry not found.")
+    return JSONResponse(content=entry)
 
 
 @router.post("/update")

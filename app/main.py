@@ -10,6 +10,7 @@ Serves:
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -20,10 +21,21 @@ from app.rest import router as rest_router
 
 load_dotenv()
 
+# path="/" because this sub-app is already mounted at /mcp in FastAPI
+mcp_app = mcp.http_app(path="/", stateless_http=True)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with mcp_app.lifespan(app):
+        yield
+
+
 app = FastAPI(
     title="NIFTY Market Context",
     description="Publish and serve the live NIFTY market-context document.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # Mount routers
@@ -31,7 +43,6 @@ app.include_router(cockpit_router)
 app.include_router(rest_router)
 
 # Mount FastMCP at /mcp (Streamable HTTP transport)
-mcp_app = mcp.http_app(path="/mcp")
 app.mount("/mcp", mcp_app)
 
 

@@ -64,6 +64,8 @@ def _file_get_latest() -> dict[str, Any] | None:
 
 def _file_save_latest(payload: dict[str, Any]) -> None:
     _ensure_data_dir()
+    received_at = _now_utc_iso()
+    payload = {**payload, "published_at": received_at}
     data = json.dumps(payload, ensure_ascii=False, default=str)
     # Atomic write: write to sibling .tmp, then os.replace (POSIX-atomic, works on Windows too)
     fd, tmp_path = tempfile.mkstemp(dir=_DATA_DIR, prefix=".tmp_latest_")
@@ -79,7 +81,7 @@ def _file_save_latest(payload: dict[str, Any]) -> None:
         raise
 
     # Append to history log
-    record = {"received_at": _now_utc_iso(), "payload": payload}
+    record = {"received_at": received_at, "payload": payload}
     with _HISTORY_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
 
@@ -113,10 +115,73 @@ def _redis_get_latest() -> dict[str, Any] | None:
 
 def _redis_save_latest(payload: dict[str, Any]) -> None:
     client = _get_redis_client()
+    received_at = _now_utc_iso()
+    payload = {**payload, "published_at": received_at}
     data = json.dumps(payload, ensure_ascii=False, default=str)
     client.set(_REDIS_KEY_LATEST, data)
-    record = {"received_at": _now_utc_iso(), "payload": payload}
+    record = {"received_at": received_at, "payload": payload}
     client.rpush(_REDIS_KEY_HISTORY, json.dumps(record, ensure_ascii=False, default=str))
+
+
+# ---------------------------------------------------------------------------
+# File backend — history
+# ---------------------------------------------------------------------------
+
+def _file_get_history_meta() -> list[dict[str, Any]]:
+    if not _HISTORY_FILE.exists():
+        return []
+    entries = []
+    for i, line in enumerate(_HISTORY_FILE.read_text(encoding="utf-8").splitlines()):
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        p = record["payload"]
+        entries.append({
+            "index": i,
+            "received_at": record["received_at"],
+            "session": p.get("session"),
+            "overall_bias_label": p.get("overall_bias_label"),
+            "market": p.get("market", "NIFTY50"),
+        })
+    return list(reversed(entries))
+
+
+def _file_get_history_entry(index: int) -> dict[str, Any] | None:
+    if not _HISTORY_FILE.exists():
+        return None
+    lines = [l for l in _HISTORY_FILE.read_text(encoding="utf-8").splitlines() if l.strip()]
+    if index < 0 or index >= len(lines):
+        return None
+    return json.loads(lines[index])["payload"]
+
+
+# ---------------------------------------------------------------------------
+# Redis backend — history
+# ---------------------------------------------------------------------------
+
+def _redis_get_history_meta() -> list[dict[str, Any]]:
+    client = _get_redis_client()
+    raw_entries = client.lrange(_REDIS_KEY_HISTORY, 0, -1)
+    result = []
+    for i, raw in enumerate(raw_entries):
+        record = json.loads(raw)
+        p = record["payload"]
+        result.append({
+            "index": i,
+            "received_at": record["received_at"],
+            "session": p.get("session"),
+            "overall_bias_label": p.get("overall_bias_label"),
+            "market": p.get("market", "NIFTY50"),
+        })
+    return list(reversed(result))
+
+
+def _redis_get_history_entry(index: int) -> dict[str, Any] | None:
+    client = _get_redis_client()
+    entries = client.lrange(_REDIS_KEY_HISTORY, index, index)
+    if not entries:
+        return None
+    return json.loads(entries[0])["payload"]
 
 
 # ---------------------------------------------------------------------------
@@ -136,3 +201,17 @@ def save_latest(payload: dict[str, Any]) -> None:
         _redis_save_latest(payload)
     else:
         _file_save_latest(payload)
+
+
+def get_history_meta() -> list[dict[str, Any]]:
+    """Return summary list for all history entries, newest first."""
+    if _REDIS_URL:
+        return _redis_get_history_meta()
+    return _file_get_history_meta()
+
+
+def get_history_entry(index: int) -> dict[str, Any] | None:
+    """Return the full payload for history entry at position index (0 = oldest)."""
+    if _REDIS_URL:
+        return _redis_get_history_entry(index)
+    return _file_get_history_entry(index)
