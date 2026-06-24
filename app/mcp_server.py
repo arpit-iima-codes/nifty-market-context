@@ -1,7 +1,7 @@
-"""FastMCP server — exposes market-context tools and a schema resource.
+"""FastMCP server exposing market-context tools and a schema resource.
 
-Mounted at /mcp on the FastAPI app (Streamable HTTP transport).
-Calls storage and schema in-process — no HTTP loopback.
+Mounted at /mcp on the FastAPI app using Streamable HTTP transport.
+Calls storage and schema in-process, with no HTTP loopback.
 """
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ from typing import Any
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+from pydantic import ValidationError
 
 from app import schema as schema_mod
 from app import storage
-from pydantic import ValidationError
 
 load_dotenv()
 
@@ -22,8 +23,11 @@ mcp = FastMCP(
     name="nifty-market-context",
     instructions=(
         "Tools for reading and publishing the live NIFTY Market Context document. "
-        "Use get_latest_market_context to read. Use publish_market_context ONLY after "
-        "the human has explicitly said 'Publish' — never speculatively."
+        "Use get_latest_market_context to read the current public context. "
+        "Use get_market_context_schema before publishing to confirm the required payload shape. "
+        "Use publish_market_context only when publishing is explicitly approved by the user "
+        "or by a pre-approved scheduled workflow, such as a ChatGPT Task that says automatic "
+        "publishing is allowed. Never publish speculatively."
     ),
 )
 
@@ -34,9 +38,16 @@ mcp = FastMCP(
 
 @mcp.tool(
     description=(
-        "Return the latest published Nifty market-context JSON, "
-        "or a message if none exists."
-    )
+        "Use this when ChatGPT needs to read the latest published NIFTY market-context JSON. "
+        "This is a safe read-only operation. It returns a public market-context document, "
+        "or an empty status message if no context has been published yet."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 def get_latest_market_context() -> dict[str, Any]:
     doc = storage.get_latest()
@@ -51,12 +62,19 @@ def get_latest_market_context() -> dict[str, Any]:
 
 @mcp.tool(
     description=(
-        "Writes/overwrites the live market context shown on the Decision Cockpit. "
-        "IMPORTANT: Only call this AFTER the human has explicitly approved by saying 'Publish'. "
-        "Requires the publish_token matching the server PUBLISH_TOKEN env var. "
-        "The payload must conform to the MarketContext JSON schema "
-        "(fetch it with resource 'schema://market-context' first if needed)."
-    )
+        "Use this when ChatGPT needs to publish or overwrite the live NIFTY market context "
+        "shown on the Decision Cockpit. This is a write action that updates public state. "
+        "Call it only after explicit user approval, or from a pre-approved scheduled workflow "
+        "whose instructions allow automatic publishing. Requires publish_token matching the "
+        "server PUBLISH_TOKEN environment variable. The payload must conform to the "
+        "MarketContext JSON schema; call get_market_context_schema before publishing."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=False,
+        openWorldHint=True,
+    ),
 )
 def publish_market_context(
     payload: dict[str, Any],
@@ -69,9 +87,8 @@ def publish_market_context(
     try:
         ctx = schema_mod.validate_payload(payload)
     except ValidationError as exc:
-        # exc.json() is always safe to round-trip through JSON; exc.errors() can
-        # contain non-serializable types (enums, datetimes) that break FastMCP's
-        # structured-output serializer and produce an opaque connector error.
+        # exc.json() is safe to round-trip through JSON; exc.errors() can contain
+        # non-serializable values that break FastMCP's structured-output serializer.
         return {
             "status": "invalid",
             "errors": json.loads(exc.json(include_url=False)),
@@ -88,15 +105,21 @@ def publish_market_context(
 
 
 # ---------------------------------------------------------------------------
-# Tool: get_market_context_schema  (also exposed as a resource below)
+# Tool: get_market_context_schema (also exposed as a resource below)
 # ---------------------------------------------------------------------------
 
 @mcp.tool(
     description=(
-        "Return the JSON Schema for the MarketContext document. "
-        "Call this BEFORE publish_market_context to learn the required field names, "
-        "types, and allowed enum values."
-    )
+        "Use this when ChatGPT needs the JSON Schema for the MarketContext document. "
+        "This is a safe read-only operation. Call it before publish_market_context to learn "
+        "required field names, types, and allowed enum values."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 def get_market_context_schema() -> dict:
     return schema_mod.MarketContext.model_json_schema()
@@ -108,7 +131,10 @@ def get_market_context_schema() -> dict:
 
 @mcp.resource(
     uri="schema://market-context",
-    description="JSON Schema for the MarketContext document. Fetch this to understand the required payload shape before calling publish_market_context.",
+    description=(
+        "JSON Schema for the MarketContext document. Fetch this to understand the "
+        "required payload shape before calling publish_market_context."
+    ),
     mime_type="application/json",
 )
 def market_context_schema() -> str:

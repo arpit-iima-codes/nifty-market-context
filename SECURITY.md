@@ -13,6 +13,9 @@
 - The token is passed as an `Authorization: Bearer` header on the REST endpoint, and as an
   explicit `publish_token` argument to the MCP `publish_market_context` tool. Neither path
   logs the token value.
+- For private ChatGPT connector testing, the same MCP write tool can be used with the token
+  argument. Do not submit a public ChatGPT app while using token-as-argument auth; upgrade
+  to OAuth first.
 
 ## Read endpoint is public by design
 
@@ -56,6 +59,8 @@ This is optional hardening — the `publish_market_context` tool is already toke
 and `get_latest_market_context` is intentionally public.
 
 ## Upgrading auth: OAuth instead of token-as-argument
+
+This upgrade is recommended before sharing the ChatGPT connector beyond private testing.
 
 The current `publish_market_context` MCP tool takes `publish_token` as a plain argument.
 This is a pragmatic MVP choice — it's simple to wire into Claude without an OAuth flow.

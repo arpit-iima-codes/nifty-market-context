@@ -42,7 +42,7 @@ def test_publish_bad_payload_rejected(isolated_env):
         publish_token="mcp-secret",
     )
     assert result["status"] == "invalid"
-    assert "error" in result
+    assert "errors" in result
     assert isolated_env.get_latest_market_context()["status"] == "empty"
 
 
@@ -71,3 +71,19 @@ def test_publish_good_payload_succeeds_and_visible(isolated_env):
     read_back = isolated_env.get_latest_market_context()
     assert read_back["market"] == "NIFTY50"
     assert read_back["overall_bias_label"] == "cautious"
+
+
+@pytest.mark.asyncio
+async def test_chatgpt_mcp_tool_annotations(isolated_env):
+    tools = {tool.name: tool for tool in await isolated_env.mcp.list_tools()}
+
+    assert tools["get_latest_market_context"].annotations.readOnlyHint is True
+    assert tools["get_latest_market_context"].annotations.openWorldHint is False
+
+    assert tools["get_market_context_schema"].annotations.readOnlyHint is True
+    assert tools["get_market_context_schema"].annotations.openWorldHint is False
+
+    publish_annotations = tools["publish_market_context"].annotations
+    assert publish_annotations.readOnlyHint is False
+    assert publish_annotations.destructiveHint is True
+    assert publish_annotations.openWorldHint is True

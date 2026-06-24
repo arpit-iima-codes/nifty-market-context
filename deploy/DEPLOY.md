@@ -111,7 +111,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 Copy the output and paste it as `PUBLISH_TOKEN` in Render's environment variables panel.
-Store the same value in your local `.env` for the Claude connector.
+Store the same value in your local `.env` for connector testing.
 
 ---
 
@@ -152,7 +152,7 @@ Open in browser: `https://nifty-market-context.onrender.com/`
 
 ---
 
-## Wiring the MCP endpoint into Claude
+## Wiring the MCP endpoint into Claude or ChatGPT
 
 In Claude's MCP connector settings (claude.ai → Settings → Integrations → Add MCP Server):
 
@@ -164,6 +164,9 @@ Transport: Streamable HTTP
 
 Claude can then call `get_latest_market_context` directly, and call
 `publish_market_context` (with your approval) to update the live context.
+
+For ChatGPT, use the same `/mcp` endpoint as a private MCP connector in developer mode.
+See `deploy/CHATGPT_CONNECTOR.md` for the exact setup flow and scheduled-task prompt.
 
 ---
 
