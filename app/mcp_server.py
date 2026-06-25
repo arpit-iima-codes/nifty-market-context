@@ -80,9 +80,11 @@ def publish_market_context(
     payload: dict[str, Any],
     publish_token: str,
 ) -> dict[str, Any]:
-    expected = os.getenv("PUBLISH_TOKEN", "changeme")
+    expected = os.getenv("PUBLISH_TOKEN", "")
+    if not expected:
+        raise RuntimeError("PUBLISH_TOKEN is not configured on the server.")
     if not publish_token or publish_token != expected:
-        return {"status": "unauthorized", "message": "Invalid or missing publish_token."}
+        raise PermissionError("Invalid or missing publish_token.")
 
     try:
         ctx = schema_mod.validate_payload(payload)

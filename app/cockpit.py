@@ -287,5 +287,6 @@ setInterval(() => {
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
+@router.get("/market-context", response_class=HTMLResponse, include_in_schema=False)
 async def cockpit() -> HTMLResponse:
     return HTMLResponse(content=_HTML)
